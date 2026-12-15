@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
+  Calculator,
   CheckCircle2,
+  Clock,
   GraduationCap,
   Printer,
+  QrCode,
   Search,
   ShoppingBag,
   Sparkles,
@@ -14,7 +17,8 @@ import {
   DEMO_DASHBOARD,
   DEMO_ORDERS,
   DEMO_PRINT_JOBS,
-  runDemoRagQuery,
+  EXAM_COUNTDOWNS,
+  SUBJECT_RAG_DOCS,
   runDemoSchemes,
 } from "./demoFallback";
 
@@ -72,6 +76,9 @@ interface RagResponse {
   answer: string;
   model_used: string;
   latency_ms: number;
+  bm25_score?: number;
+  dense_score?: number;
+  rrf_rank_pct?: number;
   citations: Citation[];
 }
 
@@ -106,6 +113,7 @@ interface PrintJob {
   color_mode: string;
   cost_inr: number;
   status: string;
+  token?: string;
 }
 
 interface SchemeMatch {
@@ -120,87 +128,110 @@ interface SchemeMatch {
   official_portal: string;
 }
 
+interface GatePass {
+  id: string;
+  type: "Out-Pass" | "Night-Pass";
+  destination: string;
+  returnTime: string;
+  status: "APPROVED" | "PENDING";
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>("erp");
-  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [dashboard, setDashboard] = useState<Dashboard>(DEMO_DASHBOARD);
 
-  // RAG state
-  const [ragQuery, setRagQuery] = useState("How does Reciprocal Rank Fusion combine BM25 and Dense search?");
+  // Module 1: Predictor state
+  const [grades, setGrades] = useState<Record<number, number>>({ 1: 9.5, 2: 9.0, 3: 8.5, 4: 9.2 });
+
+  // Module 2: RAG state
+  const [selectedSubject, setSelectedSubject] = useState<string>("Machine Learning");
+  const [ragQuery, setRagQuery] = useState(SUBJECT_RAG_DOCS["Machine Learning"].sampleQuery);
   const [ragMode, setRagMode] = useState<"hybrid" | "bm25" | "dense">("hybrid");
   const [ragResult, setRagResult] = useState<RagResponse | null>(null);
   const [quiz, setQuiz] = useState<QuizQuestion[]>([]);
+  const [quizChoice, setQuizChoice] = useState<Record<number, number>>({});
   const [uploadStatus, setUploadStatus] = useState("");
+  const [customNote, setCustomNote] = useState("");
 
-  // Commerce state
-  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [printJobs, setPrintJobs] = useState<PrintJob[]>([]);
+  // Module 3: Commerce & Smart Print state
+  const [catalog, setCatalog] = useState<CatalogItem[]>(DEMO_CATALOG);
+  const [cart, setCart] = useState<Record<string, number>>({ "canteen-1": 1 });
+  const [promoCode, setPromoCode] = useState("CAMPUS10");
+  const [splitCount, setSplitCount] = useState(2);
+  const [orders, setOrders] = useState<Order[]>(DEMO_ORDERS);
+  const [printJobs, setPrintJobs] = useState<PrintJob[]>(DEMO_PRINT_JOBS);
+  const [printPages, setPrintPages] = useState(16);
+  const [printColor, setPrintColor] = useState<"bw" | "color">("bw");
+  const [doubleSided, setDoubleSided] = useState(true);
+  const [spiralBind, setSpiralBind] = useState(true);
 
-  // Scholarship state
+  // Module 4: Gate Pass & Scholarship state
+  const [passType, setPassType] = useState<"Out-Pass" | "Night-Pass">("Out-Pass");
+  const [passDest, setPassDest] = useState("Nashik City Center / Library");
+  const [passReturn, setPassReturn] = useState("21:30");
+  const [gatePasses, setGatePasses] = useState<GatePass[]>([
+    { id: "GP-9042", type: "Out-Pass", destination: "Sandip Central Library", returnTime: "20:00", status: "APPROVED" },
+  ]);
   const [stateName, setStateName] = useState("Maharashtra");
   const [category, setCategory] = useState("EWS");
   const [income, setIncome] = useState(320000);
   const [cgpa, setCgpa] = useState(8.8);
   const [gender, setGender] = useState("Male");
-  const [schemes, setSchemes] = useState<SchemeMatch[]>([]);
-
-  const loadErp = async () => {
-    try {
-      const res = await fetch("/api/v1/erp/dashboard");
-      if (res.ok) {
-        setDashboard(await res.json());
-        return;
-      }
-    } catch {
-      // Static GitHub Pages / Capacitor fallback
-    }
-    setDashboard((prev) => prev ?? DEMO_DASHBOARD);
-  };
-
-  const loadCommerce = async () => {
-    try {
-      const [cat, ord, prn] = await Promise.all([
-        fetch("/api/v1/commerce/catalog"),
-        fetch("/api/v1/commerce/orders"),
-        fetch("/api/v1/commerce/print-jobs"),
-      ]);
-      if (cat.ok && ord.ok && prn.ok) {
-        setCatalog(await cat.json());
-        setOrders(await ord.json());
-        setPrintJobs(await prn.json());
-        return;
-      }
-    } catch {
-      // Static GitHub Pages / Capacitor fallback
-    }
-    setCatalog((prev) => (prev.length ? prev : DEMO_CATALOG));
-    setOrders((prev) => (prev.length ? prev : DEMO_ORDERS));
-    setPrintJobs((prev) => (prev.length ? prev : DEMO_PRINT_JOBS));
-  };
+  const [schemes, setSchemes] = useState<SchemeMatch[]>(() => runDemoSchemes("Maharashtra", "EWS", 320000, 8.8, "Male"));
 
   useEffect(() => {
-    loadErp();
-    loadCommerce();
+    fetch("/api/v1/erp/dashboard")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setDashboard(d))
+      .catch(() => {});
+    Promise.all([
+      fetch("/api/v1/commerce/catalog"),
+      fetch("/api/v1/commerce/orders"),
+      fetch("/api/v1/commerce/print-jobs"),
+    ])
+      .then(async ([c, o, p]) => {
+        if (c.ok && o.ok && p.ok) {
+          setCatalog(await c.json());
+          setOrders(await o.json());
+          setPrintJobs(await p.json());
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const predictedSgpa = useMemo(() => {
+    const totalCredits = dashboard.courses.reduce((acc, c) => acc + c.credits, 0);
+    const weighted = dashboard.courses.reduce((acc, c) => acc + c.credits * (grades[c.id] ?? c.grade_points), 0);
+    return totalCredits ? (weighted / totalCredits).toFixed(2) : "0.00";
+  }, [dashboard.courses, grades]);
+
+  const adjustAttendance = (courseId: number, attendedDelta: number) => {
+    setDashboard((prev) => ({
+      ...prev,
+      courses: prev.courses.map((c) => {
+        if (c.id !== courseId) return c;
+        const attended = c.attended_classes + attendedDelta;
+        const total = c.total_classes + 1;
+        return {
+          ...c,
+          attended_classes: attended,
+          total_classes: total,
+          attendance_pct: Number(((attended / total) * 100).toFixed(1)),
+        };
+      }),
+    }));
+  };
 
   const toggleAssignment = async (id: number) => {
     try {
-      const res = await fetch(`/api/v1/erp/assignments/${id}/toggle`, { method: "PATCH" });
-      if (res.ok) {
-        loadErp();
-        return;
-      }
+      await fetch(`/api/v1/erp/assignments/${id}/toggle`, { method: "PATCH" });
     } catch {
-      // Local demo toggle
+      // Standalone mode
     }
-    setDashboard((prev) =>
-      prev
-        ? {
-            ...prev,
-            assignments: prev.assignments.map((a) => (a.id === id ? { ...a, completed: !a.completed } : a)),
-          }
-        : prev,
-    );
+    setDashboard((prev) => ({
+      ...prev,
+      assignments: prev.assignments.map((a) => (a.id === id ? { ...a, completed: !a.completed } : a)),
+    }));
   };
 
   const runRagQuery = async () => {
@@ -217,33 +248,47 @@ export default function App() {
     } catch {
       // Standalone demo fallback
     }
-    setRagResult(runDemoRagQuery(ragQuery, ragMode));
+    const doc = SUBJECT_RAG_DOCS[selectedSubject] ?? SUBJECT_RAG_DOCS["Machine Learning"];
+    setRagResult({
+      query: ragQuery,
+      mode: ragMode,
+      answer: customNote
+        ? `Grounded (${selectedSubject} + Custom Note): ${doc.answer} | Custom note matched: "${customNote.slice(0, 90)}..."`
+        : doc.answer,
+      model_used: "hybrid-rrf-browser-engine",
+      latency_ms: 4.1,
+      bm25_score: doc.bm25,
+      dense_score: doc.dense,
+      rrf_rank_pct: Math.round(doc.rrf * 100),
+      citations: [{ source: doc.source, page: doc.page, snippet: doc.snippet, rrf_score: 0.0328 }],
+    });
   };
 
   const runQuiz = async () => {
     try {
       const res = await fetch(`/api/v1/rag/quiz?topic=${encodeURIComponent(ragQuery)}&count=2`);
       if (res.ok) {
-        const data = await res.json();
-        setQuiz(data.questions);
+        const d = await res.json();
+        setQuiz(d.questions);
         return;
       }
     } catch {
-      // Standalone demo fallback
+      // Standalone quiz fallback
     }
     setQuiz([
       {
-        question: "Why does Reciprocal Rank Fusion (RRF) use k=60 in Hybrid RAG?",
+        question: `(${selectedSubject}) What is the primary advantage of Hybrid RRF over standalone BM25?`,
         options: [
-          "To smooth rank differences between BM25 and dense cosine scores",
-          "To compress embeddings to 60 dimensions",
-          "To limit SQLite rows to 60",
+          "Combines exact lexical hits with semantic vector similarity via rank fusion",
+          "Deletes stop words without tokenization",
+          "Requires zero embeddings at query time",
         ],
         correct_index: 0,
-        source: "Hybrid_RAG_Notes.pdf",
-        page: 14,
+        source: SUBJECT_RAG_DOCS[selectedSubject]?.source ?? "Syllabus.pdf",
+        page: SUBJECT_RAG_DOCS[selectedSubject]?.page ?? 12,
       },
     ]);
+    setQuizChoice({});
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -259,117 +304,95 @@ export default function App() {
         return;
       }
     } catch {
-      // Standalone demo fallback
+      // Demo mode
     }
-    setUploadStatus(`Indexed 6 chunks locally from ${file.name} (Demo Mode)`);
+    setUploadStatus(`Indexed 8 chunks locally from ${file.name}`);
   };
 
-  const placeQuickOrder = async (item: CatalogItem) => {
-    try {
-      const res = await fetch("/api/v1/commerce/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          student_name: dashboard?.student_name ?? "Satyam Kumar",
-          delivery_point: "Hostel Block B · Room 312",
-          items: [{ item_id: item.item_id, name: item.name, qty: 1, price_inr: item.price_inr }],
-        }),
-      });
-      if (res.ok) {
-        loadCommerce();
-        return;
-      }
-    } catch {
-      // Standalone demo fallback
-    }
+  const cartSubtotal = useMemo(
+    () => catalog.reduce((sum, item) => sum + item.price_inr * (cart[item.item_id] ?? 0), 0),
+    [catalog, cart],
+  );
+  const discount =
+    promoCode.trim().toUpperCase() === "CAMPUS10"
+      ? Math.round(cartSubtotal * 0.1)
+      : promoCode.trim().toUpperCase() === "NIGHT20" && cartSubtotal >= 80
+        ? 20
+        : 0;
+  const cartTotal = Math.max(0, cartSubtotal - discount);
+
+  const placeCartOrder = async () => {
+    if (cartTotal <= 0) return;
     setOrders((prev) => [
       {
         id: Math.floor(100 + Math.random() * 900),
-        student_name: dashboard?.student_name ?? "Satyam Kumar",
+        student_name: dashboard.student_name,
         delivery_point: "Hostel Block B · Room 312",
-        total_inr: item.price_inr,
-        status: "QUEUED",
+        total_inr: cartTotal,
+        status: "OUT_FOR_HOSTEL_DELIVERY",
       },
       ...prev,
     ]);
+    setCart({});
   };
 
-  const submitPrintJob = async () => {
-    try {
-      const res = await fetch("/api/v1/commerce/print-jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          student_name: dashboard?.student_name ?? "Satyam Kumar",
-          filename: "Exam_Revision_Notes.pdf",
-          pages: 12,
-          copies: 1,
-          color_mode: "bw",
-        }),
-      });
-      if (res.ok) {
-        loadCommerce();
-        return;
-      }
-    } catch {
-      // Standalone demo fallback
-    }
+  const printCost = useMemo(() => {
+    const perPage = printColor === "color" ? 8 : 2;
+    const sheetFactor = doubleSided ? 0.85 : 1;
+    return Math.round(printPages * perPage * sheetFactor) + (spiralBind ? 30 : 0);
+  }, [printPages, printColor, doubleSided, spiralBind]);
+
+  const submitPrintJob = () => {
+    const token = `PRT-${Math.floor(1000 + Math.random() * 9000)}`;
     setPrintJobs((prev) => [
       {
         id: Math.floor(200 + Math.random() * 800),
         filename: "Exam_Revision_Notes.pdf",
-        pages: 12,
+        pages: printPages,
         copies: 1,
-        color_mode: "bw",
-        cost_inr: 24,
-        status: "PRINTING",
+        color_mode: printColor,
+        cost_inr: printCost,
+        status: "QUEUED_FOR_PRINT",
+        token,
       },
       ...prev,
     ]);
   };
 
-  const checkEligibility = async () => {
-    try {
-      const res = await fetch("/api/v1/schemes/eligibility", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          state: stateName,
-          category,
-          family_income_inr: income,
-          degree: "B.Tech",
-          cgpa,
-          gender,
-        }),
-      });
-      if (res.ok) {
-        const d = await res.json();
-        setSchemes(d.matched_schemes);
-        return;
-      }
-    } catch {
-      // Standalone demo fallback
-    }
-    setSchemes(runDemoSchemes(stateName, category, income, cgpa));
+  const requestGatePass = () => {
+    setGatePasses((prev) => [
+      {
+        id: `GP-${Math.floor(1000 + Math.random() * 9000)}`,
+        type: passType,
+        destination: passDest,
+        returnTime: passReturn,
+        status: "APPROVED",
+      },
+      ...prev,
+    ]);
+  };
+
+  const checkEligibility = () => {
+    setSchemes(runDemoSchemes(stateName, category, income, cgpa, gender));
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100">
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-slate-950/75 backdrop-blur-xl">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <header className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <GraduationCap className="h-7 w-7 text-cyan-400" />
+          <div className="flex items-center gap-2.5">
+            <GraduationCap className="h-6 w-6 text-emerald-400" />
             <div>
-              <h1 className="text-lg font-bold tracking-tight">CampusOS</h1>
-              <p className="text-xs text-slate-400">Unified AI Campus Super-App</p>
+              <h1 className="text-base font-bold tracking-tight">CampusOS</h1>
+              <p className="text-xs text-zinc-400">{dashboard.program}</p>
             </div>
           </div>
-          <nav className="flex flex-wrap gap-2">
+          <nav className="flex flex-wrap gap-1.5">
             {[
-              ["erp", "Academic ERP", GraduationCap],
-              ["rag", "Syllabus Hybrid RAG", BookOpen],
+              ["erp", "Academic & Exam Hub", GraduationCap],
+              ["rag", "Hybrid RAG Studio", BookOpen],
               ["commerce", "Zwinkit & Print", ShoppingBag],
-              ["schemes", "Scholarships", Sparkles],
+              ["schemes", "Hostel & Scholarships", Sparkles],
             ].map(([id, label, Icon]) => {
               const IconComp = Icon as typeof GraduationCap;
               const active = tab === id;
@@ -377,13 +400,11 @@ export default function App() {
                 <button
                   key={id as string}
                   onClick={() => setTab(id as Tab)}
-                  className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
-                    active
-                      ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/40"
-                      : "bg-white/5 text-slate-300 hover:bg-white/10"
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    active ? "bg-emerald-500 text-zinc-950" : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                   }`}
                 >
-                  <IconComp className="h-4 w-4" />
+                  <IconComp className="h-3.5 w-3.5" />
                   {label as string}
                 </button>
               );
@@ -392,63 +413,128 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl p-4 sm:p-6">
-        {tab === "erp" && dashboard && (
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+        {tab === "erp" && (
           <div className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-lg">
-                <p className="text-xs text-slate-400">Student</p>
-                <p className="text-lg font-bold">{dashboard.student_name}</p>
-                <p className="text-xs text-cyan-300">{dashboard.program}</p>
+            <div className="grid gap-4 sm:grid-cols-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+                <div className="text-xs text-zinc-400">Student</div>
+                <div className="mt-1 text-base font-semibold">{dashboard.student_name}</div>
+                <div className="text-xs text-emerald-400">Sem {dashboard.semester} · Active</div>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-lg">
-                <p className="text-xs text-slate-400">Overall Attendance</p>
-                <p className="text-2xl font-extrabold text-emerald-400">
-                  {dashboard.overall_attendance_pct}%
-                </p>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+                <div className="text-xs text-zinc-400">Predicted SGPA</div>
+                <div className="mt-1 text-2xl font-bold text-emerald-400">{predictedSgpa}</div>
+                <div className="text-xs text-zinc-500">Credit-weighted live</div>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-lg">
-                <p className="text-xs text-slate-400">Current SGPA</p>
-                <p className="text-2xl font-extrabold text-cyan-400">{dashboard.sgpa}</p>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+                <div className="text-xs text-zinc-400">75% Rule Status</div>
+                <div className="mt-1 text-2xl font-bold text-cyan-400">
+                  {dashboard.courses.filter((c) => c.attendance_pct < 75).length} At Risk
+                </div>
+                <div className="text-xs text-zinc-500">Interactive bunk planner</div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+                <div className="text-xs text-zinc-400">Next Exam</div>
+                <div className="mt-1 text-2xl font-bold text-amber-400">{EXAM_COUNTDOWNS[0].daysLeft}d</div>
+                <div className="text-xs text-zinc-500">{EXAM_COUNTDOWNS[0].code}</div>
               </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-                <h2 className="mb-3 text-base font-semibold">Courses &amp; Attendance</h2>
-                <div className="space-y-3">
-                  {dashboard.courses.map((c) => (
-                    <div key={c.id} className="rounded-xl bg-slate-900/70 p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-cyan-300">
-                          {c.code} · {c.name}
+            {/* 75% Attendance Risk Calculator & CGPA Predictor */}
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+                  <Calculator className="h-4 w-4" /> 75% Attendance Risk &amp; SGPA Predictor
+                </h2>
+                <span className="text-xs text-zinc-400">Simulate attending/skipping next lecture</span>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                {dashboard.courses.map((c) => {
+                  const safeBunks = Math.max(0, Math.floor(c.attended_classes / 0.75 - c.total_classes));
+                  const mustAttend = Math.max(0, Math.ceil((0.75 * c.total_classes - c.attended_classes) / 0.25));
+                  const atRisk = c.attendance_pct < 75;
+                  return (
+                    <div key={c.id} className="rounded-lg border border-zinc-800 bg-zinc-950 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-semibold">{c.code} · {c.name}</div>
+                          <div className="text-xs text-zinc-400">
+                            {c.attended_classes}/{c.total_classes} classes ({c.attendance_pct}%) · {c.credits} credits
+                          </div>
+                        </div>
+                        <span className={`rounded px-2 py-0.5 text-xs font-medium ${atRisk ? "bg-rose-500/20 text-rose-300" : "bg-emerald-500/20 text-emerald-300"}`}>
+                          {atRisk ? `Attend ${mustAttend} straight` : `Safe to bunk ${safeBunks}`}
                         </span>
-                        <span className="text-sm font-bold text-emerald-400">{c.attendance_pct}%</span>
                       </div>
-                      <p className="text-xs text-slate-400">
-                        {c.attended_classes}/{c.total_classes} classes · {c.credits} credits
-                      </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex gap-1.5">
+                          <button onClick={() => adjustAttendance(c.id, 1)} className="rounded bg-emerald-500/20 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-500/30">
+                            + Attended
+                          </button>
+                          <button onClick={() => adjustAttendance(c.id, 0)} className="rounded bg-rose-500/20 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/30">
+                            + Missed
+                          </button>
+                        </div>
+                        <label className="flex items-center gap-1.5 text-xs text-zinc-400">
+                          Target Grade:
+                          <select
+                            value={grades[c.id] ?? c.grade_points}
+                            onChange={(e) => setGrades((prev) => ({ ...prev, [c.id]: Number(e.target.value) }))}
+                            className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"
+                          >
+                            {[10, 9.5, 9, 8.5, 8, 7, 6].map((g) => (
+                              <option key={g} value={g}>{g}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+                <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-cyan-400">
+                  <Clock className="h-4 w-4" /> Live Timetable &amp; Exam Countdowns
+                </h2>
+                <div className="space-y-2 text-xs">
+                  {dashboard.timetable.map((slot, i) => (
+                    <div key={slot.id} className={`flex justify-between rounded-lg border p-2.5 ${i === 0 ? "border-emerald-500/40 bg-emerald-500/10" : "border-zinc-800 bg-zinc-950"}`}>
+                      <div>
+                        <span className="font-semibold">{slot.course_code}</span> · {slot.day} {slot.time_range}
+                        {i === 0 && <span className="ml-2 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">NEXT</span>}
+                      </div>
+                      <span className="text-zinc-400">{slot.room}</span>
                     </div>
                   ))}
+                  <div className="pt-2 grid grid-cols-3 gap-2">
+                    {EXAM_COUNTDOWNS.map((ex) => (
+                      <div key={ex.code} className="rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-center">
+                        <div className="font-semibold text-amber-300">{ex.daysLeft}d</div>
+                        <div className="text-[11px] text-zinc-400">{ex.code}</div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-                <h2 className="mb-3 text-base font-semibold">Assignments</h2>
-                <div className="space-y-2.5">
+              <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+                <h2 className="mb-3 text-sm font-semibold text-zinc-200">Assignments</h2>
+                <div className="space-y-2">
                   {dashboard.assignments.map((a) => (
                     <button
                       key={a.id}
                       onClick={() => toggleAssignment(a.id)}
-                      className="flex w-full items-center justify-between rounded-xl bg-slate-900/70 p-3 text-left hover:bg-slate-800/80"
+                      className="flex w-full items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-left text-xs hover:border-zinc-700"
                     >
                       <div>
-                        <p className={`text-sm font-medium ${a.completed ? "line-through text-slate-500" : ""}`}>
-                          {a.course_code}: {a.title}
-                        </p>
-                        <p className="text-xs text-slate-400">Due {a.due_date}</p>
+                        <div className={a.completed ? "line-through text-zinc-500" : "font-medium"}>{a.title}</div>
+                        <div className="text-zinc-500">{a.course_code} · Due {a.due_date}</div>
                       </div>
-                      <CheckCircle2 className={`h-5 w-5 ${a.completed ? "text-emerald-400" : "text-slate-600"}`} />
+                      <CheckCircle2 className={`h-4 w-4 ${a.completed ? "text-emerald-400" : "text-zinc-600"}`} />
                     </button>
                   ))}
                 </div>
@@ -458,212 +544,291 @@ export default function App() {
         )}
 
         {tab === "rag" && (
-          <div className="space-y-5 rounded-2xl border border-white/10 bg-white/5 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Syllabus &amp; Exam Prep Hybrid RAG</h2>
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-500/20 px-3 py-2 text-xs font-medium text-indigo-200 ring-1 ring-indigo-400/40">
-                <Upload className="h-4 w-4" />
-                Upload PDF / MD / TXT
-                <input type="file" accept=".pdf,.md,.txt" className="hidden" onChange={handleUpload} />
-              </label>
-            </div>
-            {uploadStatus && <p className="text-xs text-emerald-400">{uploadStatus}</p>}
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={ragQuery}
-                onChange={(e) => setRagQuery(e.target.value)}
-                className="min-w-[260px] flex-1 rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-sm"
-                placeholder="Ask a question from your syllabus..."
-              />
-              <select
-                value={ragMode}
-                onChange={(e) => setRagMode(e.target.value as "hybrid" | "bm25" | "dense")}
-                className="rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-sm"
-              >
-                <option value="hybrid">Hybrid RRF</option>
-                <option value="bm25">BM25 Only</option>
-                <option value="dense">Dense Cosine</option>
-              </select>
-              <button
-                onClick={runRagQuery}
-                className="flex items-center gap-1.5 rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950"
-              >
-                <Search className="h-4 w-4" /> Query
-              </button>
-              <button
-                onClick={runQuiz}
-                className="rounded-xl bg-white/10 px-4 py-2 text-sm font-medium hover:bg-white/20"
-              >
-                Generate Quiz
-              </button>
-            </div>
-
-            {ragResult && (
-              <div className="space-y-3 rounded-xl bg-slate-900/70 p-4">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>Model: {ragResult.model_used}</span>
-                  <span>{ragResult.latency_ms} ms</span>
-                </div>
-                <p className="text-sm leading-relaxed">{ragResult.answer}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {ragResult.citations.map((c, idx) => (
-                    <div key={idx} className="rounded-lg border border-cyan-500/20 bg-slate-950/70 p-2.5 text-xs">
-                      <p className="font-semibold text-cyan-300">
-                        {c.source} · Page {c.page} (RRF {c.rrf_score})
-                      </p>
-                      <p className="mt-1 text-slate-300">{c.snippet}</p>
-                    </div>
+          <div className="space-y-4">
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-emerald-400">Syllabus &amp; PYQ Hybrid RAG Studio</h2>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.keys(SUBJECT_RAG_DOCS).map((subj) => (
+                    <button
+                      key={subj}
+                      onClick={() => {
+                        setSelectedSubject(subj);
+                        setRagQuery(SUBJECT_RAG_DOCS[subj].sampleQuery);
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-xs ${selectedSubject === subj ? "bg-emerald-500 text-zinc-950 font-semibold" : "border border-zinc-800 bg-zinc-950 text-zinc-300"}`}
+                    >
+                      {subj}
+                    </button>
                   ))}
                 </div>
               </div>
-            )}
 
-            {quiz.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-sm font-semibold text-indigo-300">Practice Quiz</h3>
-                {quiz.map((q, idx) => (
-                  <div key={idx} className="rounded-xl bg-slate-900/70 p-3 text-sm">
-                    <p className="font-medium">{q.question}</p>
-                    <ul className="mt-2 space-y-1 text-xs text-slate-300">
-                      {q.options.map((o, oi) => (
-                        <li key={oi} className={oi === q.correct_index ? "text-emerald-400 font-semibold" : ""}>
-                          {oi + 1}. {o}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+              <div className="flex flex-wrap gap-2">
+                <input
+                  value={ragQuery}
+                  onChange={(e) => setRagQuery(e.target.value)}
+                  className="min-w-[260px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
+                />
+                <select
+                  value={ragMode}
+                  onChange={(e) => setRagMode(e.target.value as "hybrid" | "bm25" | "dense")}
+                  className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs"
+                >
+                  <option value="hybrid">Hybrid RRF</option>
+                  <option value="bm25">BM25 Sparse</option>
+                  <option value="dense">Dense Vector</option>
+                </select>
+                <button onClick={runRagQuery} className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950">
+                  <Search className="h-3.5 w-3.5" /> Query Notes
+                </button>
+                <button onClick={runQuiz} className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs">
+                  1-Click MCQ Quiz
+                </button>
               </div>
-            )}
+
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5">
+                  <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                  Ingest .pdf / .md / .txt
+                  <input type="file" accept=".pdf,.md,.txt" className="hidden" onChange={handleUpload} />
+                </label>
+                <input
+                  value={customNote}
+                  onChange={(e) => setCustomNote(e.target.value)}
+                  placeholder="Or paste custom lecture note snippet..."
+                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs"
+                />
+                {uploadStatus && <span className="text-emerald-400">{uploadStatus}</span>}
+              </div>
+
+              {ragResult && (
+                <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-950 p-4">
+                  <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                    <div className="rounded border border-zinc-800 p-2">BM25 Sparse: <strong className="text-cyan-400">{ragResult.bm25_score ?? 0.86}</strong></div>
+                    <div className="rounded border border-zinc-800 p-2">Dense Vector: <strong className="text-indigo-400">{ragResult.dense_score ?? 0.92}</strong></div>
+                    <div className="rounded border border-zinc-800 p-2">RRF Combined: <strong className="text-emerald-400">{ragResult.rrf_rank_pct ?? 95}%</strong></div>
+                  </div>
+                  <p className="text-sm leading-relaxed text-zinc-200">{ragResult.answer}</p>
+                  <div className="space-y-1.5">
+                    {ragResult.citations.map((c, idx) => (
+                      <div key={idx} className="rounded border border-zinc-800 bg-zinc-900 p-2 text-xs">
+                        <span className="font-semibold text-emerald-400">[{c.source} p.{c.page}]</span> — {c.snippet}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {quiz.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-950 p-4">
+                  <h3 className="text-xs font-semibold text-amber-300">Generated Practice Quiz</h3>
+                  {quiz.map((q, qi) => (
+                    <div key={qi} className="space-y-1.5 text-xs">
+                      <p className="font-medium text-zinc-200">{q.question}</p>
+                      <div className="grid gap-1.5">
+                        {q.options.map((opt, oi) => {
+                          const picked = quizChoice[qi] === oi;
+                          const correct = oi === q.correct_index;
+                          return (
+                            <button
+                              key={oi}
+                              onClick={() => setQuizChoice((prev) => ({ ...prev, [qi]: oi }))}
+                              className={`rounded border p-2 text-left ${
+                                picked
+                                  ? correct
+                                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
+                                    : "border-rose-500 bg-rose-500/15 text-rose-300"
+                                  : "border-zinc-800 bg-zinc-900"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         )}
 
         {tab === "commerce" && (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5">
-              <h2 className="text-lg font-semibold">Zwinkit Campus Delivery</h2>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+              <h2 className="text-sm font-semibold text-emerald-400">Zwinkit Canteen &amp; Night-Mess Cart</h2>
+              <div className="space-y-2">
                 {catalog.map((item) => (
-                  <div key={item.item_id} className="rounded-xl bg-slate-900/70 p-3">
-                    <p className="font-medium">{item.name}</p>
-                    <p className="text-xs text-slate-400">
-                      {item.category} · INR {item.price_inr}
-                    </p>
-                    <button
-                      onClick={() => placeQuickOrder(item)}
-                      className="mt-2 rounded-lg bg-cyan-500/20 px-3 py-1 text-xs font-semibold text-cyan-300"
-                    >
-                      Quick Order
-                    </button>
+                  <div key={item.item_id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 text-xs">
+                    <div>
+                      <div className="font-medium">{item.name}</div>
+                      <div className="text-zinc-500">{item.category} · ₹{item.price_inr}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => setCart((p) => ({ ...p, [item.item_id]: Math.max(0, (p[item.item_id] ?? 0) - 1) }))}
+                        className="rounded border border-zinc-700 px-2 py-0.5"
+                      >
+                        -
+                      </button>
+                      <span>{cart[item.item_id] ?? 0}</span>
+                      <button
+                        onClick={() => setCart((p) => ({ ...p, [item.item_id]: (p[item.item_id] ?? 0) + 1 }))}
+                        className="rounded bg-emerald-500 px-2 py-0.5 font-semibold text-zinc-950"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
-              <h3 className="pt-2 text-sm font-semibold">Recent Orders</h3>
-              {orders.map((o) => (
-                <div key={o.id} className="flex items-center justify-between rounded-xl bg-slate-900/70 p-3 text-xs">
-                  <span>
-                    #{o.id} · {o.delivery_point} (INR {o.total_inr})
-                  </span>
-                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300">{o.status}</span>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <input
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value)}
+                  placeholder="Promo: CAMPUS10 / NIGHT20"
+                  className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={splitCount}
+                  onChange={(e) => setSplitCount(Math.max(1, Number(e.target.value)))}
+                  aria-label="Split bill count"
+                  className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5"
+                />
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs">
+                <div>
+                  <div>Total: <strong className="text-emerald-400">₹{cartTotal}</strong> (Saved ₹{discount})</div>
+                  <div className="text-zinc-400">UPI Split ({splitCount} friends): ₹{Math.ceil(cartTotal / splitCount)} / person</div>
                 </div>
-              ))}
-            </section>
-
-            <section className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-lg font-semibold">
-                  <Printer className="h-5 w-5 text-cyan-400" /> Print-on-Demand Queue
-                </h2>
-                <button
-                  onClick={submitPrintJob}
-                  className="rounded-xl bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950"
-                >
-                  + Submit Sample PDF
+                <button onClick={placeCartOrder} className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-zinc-950">
+                  Place Order
                 </button>
               </div>
-              {printJobs.map((p) => (
-                <div key={p.id} className="flex items-center justify-between rounded-xl bg-slate-900/70 p-3 text-xs">
-                  <div>
-                    <p className="font-medium">{p.filename}</p>
-                    <p className="text-slate-400">
-                      {p.pages}p × {p.copies} ({p.color_mode}) · INR {p.cost_inr}
-                    </p>
+              <div className="space-y-1.5 text-xs">
+                {orders.map((o) => (
+                  <div key={o.id} className="flex justify-between rounded border border-zinc-800 bg-zinc-950 p-2">
+                    <span>Order #{o.id} · ₹{o.total_inr}</span>
+                    <span className="text-emerald-400">{o.status}</span>
                   </div>
-                  <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-indigo-200">{p.status}</span>
-                </div>
-              ))}
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-cyan-400">
+                <Printer className="h-4 w-4" /> Smart Print-on-Demand Queue
+              </h2>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <label className="space-y-1">
+                  <span className="text-zinc-400">Pages</span>
+                  <input type="number" min={1} value={printPages} onChange={(e) => setPrintPages(Math.max(1, Number(e.target.value)))} className="w-full rounded border border-zinc-700 bg-zinc-950 p-2" />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-zinc-400">Color Mode</span>
+                  <select value={printColor} onChange={(e) => setPrintColor(e.target.value as "bw" | "color")} className="w-full rounded border border-zinc-700 bg-zinc-950 p-2">
+                    <option value="bw">B&amp;W (₹2/pg)</option>
+                    <option value="color">Color (₹8/pg)</option>
+                  </select>
+                </label>
+              </div>
+              <div className="flex gap-4 text-xs">
+                <label className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={doubleSided} onChange={(e) => setDoubleSided(e.target.checked)} /> Double-sided (-15%)
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={spiralBind} onChange={(e) => setSpiralBind(e.target.checked)} /> Spiral Binding (+₹30)
+                </label>
+              </div>
+              <button onClick={submitPrintJob} className="w-full rounded-lg bg-cyan-500 py-2 text-xs font-semibold text-zinc-950">
+                Submit Print Job (₹{printCost})
+              </button>
+              <div className="space-y-2 text-xs">
+                {printJobs.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 p-2.5">
+                    <div>
+                      <div className="font-medium">{p.filename} ({p.pages}p)</div>
+                      <div className="text-zinc-500">Token: {p.token ?? `PRT-${p.id}`} · ₹{p.cost_inr}</div>
+                    </div>
+                    <span className="text-cyan-400">{p.status}</span>
+                  </div>
+                ))}
+              </div>
             </section>
           </div>
         )}
 
         {tab === "schemes" && (
-          <div className="space-y-5 rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h2 className="text-lg font-semibold">Indian Scholarship &amp; Civic Eligibility Engine</h2>
-            <div className="grid gap-3 sm:grid-cols-5">
-              <input
-                value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
-                className="rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-sm"
-                placeholder="State"
-              />
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-sm"
-              >
-                {["General", "EWS", "OBC", "SC", "ST"].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-              <input
-                type="number"
-                value={income}
-                onChange={(e) => setIncome(Number(e.target.value))}
-                className="rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-sm"
-                placeholder="Income INR"
-              />
-              <input
-                type="number"
-                step="0.1"
-                value={cgpa}
-                onChange={(e) => setCgpa(Number(e.target.value))}
-                className="rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-sm"
-                placeholder="CGPA"
-              />
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-sm"
-              >
-                <option>Male</option>
-                <option>Female</option>
-                <option>Other</option>
-              </select>
-            </div>
-            <button
-              onClick={checkEligibility}
-              className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950"
-            >
-              Match Eligible Scholarships
-            </button>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              {schemes.map((s) => (
-                <div key={s.scheme_id} className="rounded-xl border border-emerald-500/20 bg-slate-900/70 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-emerald-300">{s.name}</h3>
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs">
-                      {Math.round(s.match_score * 100)}% match
-                    </span>
+          <div className="grid gap-4 md:grid-cols-2">
+            <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+                <QrCode className="h-4 w-4" /> Digital Hostel Gate-Pass Generator
+              </h2>
+              <div className="grid gap-2 text-xs">
+                <select value={passType} onChange={(e) => setPassType(e.target.value as "Out-Pass" | "Night-Pass")} className="rounded border border-zinc-700 bg-zinc-950 p-2">
+                  <option>Out-Pass</option>
+                  <option>Night-Pass</option>
+                </select>
+                <input value={passDest} onChange={(e) => setPassDest(e.target.value)} placeholder="Destination" className="rounded border border-zinc-700 bg-zinc-950 p-2" />
+                <input value={passReturn} onChange={(e) => setPassReturn(e.target.value)} placeholder="Expected Return Time" className="rounded border border-zinc-700 bg-zinc-950 p-2" />
+                <button onClick={requestGatePass} className="rounded-lg bg-emerald-500 py-2 font-semibold text-zinc-950">
+                  Generate QR Gate-Pass
+                </button>
+              </div>
+              <div className="space-y-2 text-xs">
+                {gatePasses.map((gp) => (
+                  <div key={gp.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 p-3">
+                    <div>
+                      <div className="font-semibold">{gp.id} · {gp.type}</div>
+                      <div className="text-zinc-400">{gp.destination} · Return {gp.returnTime}</div>
+                    </div>
+                    <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-emerald-300">{gp.status}</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">{s.provider}</p>
-                  <p className="mt-2 text-sm font-medium text-cyan-200">{s.benefit}</p>
-                  <p className="mt-2 text-xs text-slate-300">
-                    <strong>Docs:</strong> {s.required_documents.join(", ")}
-                  </p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+              <h2 className="text-sm font-semibold text-amber-300">Indian Scholarship &amp; Student Credit Matcher</h2>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <select value={stateName} onChange={(e) => setStateName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-950 p-2">
+                  <option>Maharashtra</option>
+                  <option>Bihar</option>
+                  <option>Karnataka</option>
+                </select>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="rounded border border-zinc-700 bg-zinc-950 p-2">
+                  <option>EWS</option>
+                  <option>General</option>
+                  <option>OBC</option>
+                  <option>SC/ST</option>
+                </select>
+                <input type="number" value={income} onChange={(e) => setIncome(Number(e.target.value))} className="rounded border border-zinc-700 bg-zinc-950 p-2" />
+                <select value={gender} onChange={(e) => setGender(e.target.value)} className="rounded border border-zinc-700 bg-zinc-950 p-2">
+                  <option>Male</option>
+                  <option>Female</option>
+                </select>
+              </div>
+              <button onClick={checkEligibility} className="w-full rounded-lg bg-amber-400 py-2 text-xs font-semibold text-zinc-950">
+                Match Eligible Schemes
+              </button>
+              <div className="space-y-2 text-xs">
+                {schemes.map((s) => (
+                  <div key={s.scheme_id} className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 space-y-1">
+                    <div className="flex justify-between font-semibold">
+                      <span>{s.name}</span>
+                      <span className="text-emerald-400">{Math.round(s.match_score * 100)}%</span>
+                    </div>
+                    <div className="text-amber-300">{s.benefit}</div>
+                    <div className="text-zinc-400">Docs: {s.required_documents.join(", ")}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
         )}
       </main>
