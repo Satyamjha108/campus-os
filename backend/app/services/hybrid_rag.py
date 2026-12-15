@@ -216,6 +216,20 @@ class HybridRagEngine:
         fused = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)[:top_k]
         return [(chunk_map[cid], round(score, 6)) for cid, score in fused]
 
+    async def _resolve_ollama_model(self, client: httpx.AsyncClient) -> str:
+        """Return configured Ollama model if available, otherwise first installed completion model."""
+        tags_resp = await client.get(f"{settings.ollama_base_url}/api/tags")
+        if tags_resp.status_code != 200:
+            return settings.ollama_model
+        models = [
+            m.get("name", "")
+            for m in tags_resp.json().get("models", [])
+            if m.get("name") and "embed" not in m.get("name", "").lower()
+        ]
+        if settings.ollama_model in models or not models:
+            return settings.ollama_model
+        return models[0]
+
     async def _synthesize_with_ollama(self, query: str, contexts: list[tuple[IndexedChunk, float]]) -> tuple[str, str]:
         context_block = "\n".join(
             f"[{ch.source} p.{ch.page}] {ch.text}" for ch, _ in contexts
@@ -227,14 +241,15 @@ class HybridRagEngine:
         )
         try:
             async with httpx.AsyncClient(timeout=4.0) as client:
+                model_name = await self._resolve_ollama_model(client)
                 resp = await client.post(
                     f"{settings.ollama_base_url}/api/generate",
-                    json={"model": settings.ollama_model, "prompt": prompt, "stream": False},
+                    json={"model": model_name, "prompt": prompt, "stream": False},
                 )
                 if resp.status_code == 200:
                     text = resp.json().get("response", "").strip()
                     if text:
-                        return text, settings.ollama_model
+                        return text, model_name
         except httpx.HTTPError as exc:
             logging.getLogger(__name__).debug("Ollama unavailable, using grounded fallback: %s", exc)
 
