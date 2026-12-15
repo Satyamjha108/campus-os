@@ -1,0 +1,122 @@
+[
+  {
+    "scheme_id": "pm-usp-csss",
+    "name": "PM-USP Central Sector Scheme of Scholarship (CSSS)",
+    "provider": "Ministry of Education, Govt. of India",
+    "benefit": "INR 12,000/year (UG Years 1-3) and INR 20,000/year (Year 4 / PG)",
+    "states": ["All"],
+    "categories": ["General", "OBC", "SC", "ST", "EWS"],
+    "max_income_inr": 450000,
+    "min_cgpa": 7.5,
+    "degrees": ["B.Tech", "B.Sc", "M.Tech"],
+    "genders": ["Male", "Female", "Other"],
+    "required_documents": [
+      "Aadhaar Card",
+      "Class 12th Marksheet (Top 20th percentile)",
+      "Family Income Certificate (< INR 4.5 LPA)",
+      "College Bonafide & Bank Passbook"
+    ],
+    "application_steps": [
+      "Register on the National Scholarship Portal (scholarships.gov.in) with OTR ID.",
+      "Select PM-USP Central Sector Scheme and upload income + Class 12 marksheet.",
+      "Submit printout to Sandip University / Institute Nodal Officer for verification."
+    ],
+    "official_portal": "https://scholarships.gov.in/"
+  },
+  {
+    "scheme_id": "aicte-pragati",
+    "name": "AICTE Pragati Scholarship for Girl Students",
+    "provider": "AICTE, Govt. of India",
+    "benefit": "INR 50,000 per annum towards tuition and academic incidentals",
+    "states": ["All"],
+    "categories": ["General", "OBC", "SC", "ST", "EWS"],
+    "max_income_inr": 800000,
+    "min_cgpa": 6.0,
+    "degrees": ["B.Tech", "Diploma"],
+    "genders": ["Female"],
+    "required_documents": [
+      "Aadhaar Card",
+      "Family Income Certificate (< INR 8 LPA)",
+      "AICTE Approved Institute Admission Letter",
+      "10th & 12th / Diploma Marksheets"
+    ],
+    "application_steps": [
+      "Create an One Time Registration (OTR) on NSP.",
+      "Apply under AICTE Pragati Scheme (up to 2 girls per family).",
+      "Complete institute verification before the November deadline."
+    ],
+    "official_portal": "https://www.aicte-india.org/schemes/students-development-schemes/Pragati"
+  },
+  {
+    "scheme_id": "mahadbt-ebcs",
+    "name": "Rajarshi Chhatrapati Shahu Maharaj Shikshan Shulkh Shishyavritti (EBC)",
+    "provider": "Government of Maharashtra (MahaDBT)",
+    "benefit": "50% Tuition Fee & 50% Exam Fee reimbursement for CAP-admitted students",
+    "states": ["Maharashtra"],
+    "categories": ["General", "EWS", "OBC"],
+    "max_income_inr": 800000,
+    "min_cgpa": 5.5,
+    "degrees": ["B.Tech", "Diploma", "M.Tech"],
+    "genders": ["Male", "Female", "Other"],
+    "required_documents": [
+      "Maharashtra Domicile Certificate",
+      "CAP Allotment Letter",
+      "Tehsildar Income Certificate (< INR 8 LPA)",
+      "Ration Card & Fee Receipt"
+    ],
+    "application_steps": [
+      "Log in to mahadbt.maharashtra.gov.in via Aadhaar-seeded mobile OTP.",
+      "Select Directorate of Technical Education -> Rajarshi Shahu Maharaj EBC Scheme.",
+      "Upload CAP allotment + income certificate and track institute desk approval."
+    ],
+    "official_portal": "https://mahadbt.maharashtra.gov.in/"
+  },
+  {
+    "scheme_id": "post-matric-sc-st",
+    "name": "Post-Matric Scholarship for SC/ST Students",
+    "provider": "Ministry of Social Justice & Empowerment",
+    "benefit": "100% Compulsory Non-Refundable Tuition Fee + Monthly Maintenance Allowance",
+    "states": ["All"],
+    "categories": ["SC", "ST"],
+    "max_income_inr": 250000,
+    "min_cgpa": 5.0,
+    "degrees": ["B.Tech", "Diploma", "B.Sc", "M.Tech"],
+    "genders": ["Male", "Female", "Other"],
+    "required_documents": [
+      "Caste Certificate",
+      "Family Income Certificate (< INR 2.5 LPA)",
+      "Aadhaar-linked Bank Account",
+      "Previous Year Marksheet"
+    ],
+    "application_steps": [
+      "Apply on your State DBT Portal (e.g., MahaDBT) or NSP.",
+      "Upload caste validity and income certificate.",
+      "Approve DBT Aadhaar seeding for direct fee disbursement."
+    ],
+    "official_portal": "https://scholarships.gov.in/"
+  },
+  {
+    "scheme_id": "obc-post-matric-state",
+    "name": "Post-Matric Scholarship to OBC/VJNT/SBC Students",
+    "provider": "State Backward Class Welfare Department",
+    "benefit": "Up to 50-100% Tuition & Exam Fee Waiver + Maintenance Allowance",
+    "states": ["Maharashtra", "Bihar", "Uttar Pradesh", "Karnataka", "All"],
+    "categories": ["OBC"],
+    "max_income_inr": 800000,
+    "min_cgpa": 5.0,
+    "degrees": ["B.Tech", "Diploma", "B.Sc", "M.Tech"],
+    "genders": ["Male", "Female", "Other"],
+    "required_documents": [
+      "OBC Non-Creamy Layer Certificate",
+      "Income Certificate",
+      "Domicile Certificate",
+      "College Fee Receipt & Marksheet"
+    ],
+    "application_steps": [
+      "Complete profile on State Scholarship / MahaDBT portal.",
+      "Attach valid Non-Creamy Layer & Income certificate.",
+      "Submit hard copy to University Scholarship Cell."
+    ],
+    "official_portal": "https://mahadbt.maharashtra.gov.in/"
+  }
+]
