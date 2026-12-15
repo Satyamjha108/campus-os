@@ -1,5 +1,10 @@
 # CampusOS — Unified AI Campus Super-App
 
+[![🚀 Launch Live Web App](https://img.shields.io/badge/🚀_Launch_Live_Web_App-GitHub_Pages-06B6D4?style=for-the-badge)](https://satyamjha108.github.io/campus-os/)
+[![📱 Download Android APK](https://img.shields.io/badge/📱_Download_Android_APK-GitHub_Actions-10B981?style=for-the-badge)](https://github.com/Satyamjha108/campus-os/actions/workflows/deploy-pages-and-apk.yml)
+
+> **📱 Download Android APK:** Built automatically on every push via Capacitor Android (`frontend/android/`) in [GitHub Actions Artifacts](https://github.com/Satyamjha108/campus-os/actions/workflows/deploy-pages-and-apk.yml) (`campus-os-android-debug-apk`).
+
 **CampusOS** consolidates Academic ERP (`sandip-university-erp`), Peer Campus Commerce & Print-on-Demand (`zwinkit`), and Indian Scholarship Eligibility (`bharat-civic-scheme-rag`) with a **Hybrid RRF Syllabus RAG** engine into a single full-stack platform designed to run smoothly within a 16GB Apple Silicon RAM budget using quantized Ollama models (`llama3.2:3b-instruct-q4_K_M`).
 
 ## Architecture

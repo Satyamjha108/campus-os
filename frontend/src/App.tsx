@@ -9,6 +9,14 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
+import {
+  DEMO_CATALOG,
+  DEMO_DASHBOARD,
+  DEMO_ORDERS,
+  DEMO_PRINT_JOBS,
+  runDemoRagQuery,
+  runDemoSchemes,
+} from "./demoFallback";
 
 type Tab = "erp" | "rag" | "commerce" | "schemes";
 
@@ -137,19 +145,37 @@ export default function App() {
   const [schemes, setSchemes] = useState<SchemeMatch[]>([]);
 
   const loadErp = async () => {
-    const res = await fetch("/api/v1/erp/dashboard");
-    if (res.ok) setDashboard(await res.json());
+    try {
+      const res = await fetch("/api/v1/erp/dashboard");
+      if (res.ok) {
+        setDashboard(await res.json());
+        return;
+      }
+    } catch {
+      // Static GitHub Pages / Capacitor fallback
+    }
+    setDashboard((prev) => prev ?? DEMO_DASHBOARD);
   };
 
   const loadCommerce = async () => {
-    const [cat, ord, prn] = await Promise.all([
-      fetch("/api/v1/commerce/catalog"),
-      fetch("/api/v1/commerce/orders"),
-      fetch("/api/v1/commerce/print-jobs"),
-    ]);
-    if (cat.ok) setCatalog(await cat.json());
-    if (ord.ok) setOrders(await ord.json());
-    if (prn.ok) setPrintJobs(await prn.json());
+    try {
+      const [cat, ord, prn] = await Promise.all([
+        fetch("/api/v1/commerce/catalog"),
+        fetch("/api/v1/commerce/orders"),
+        fetch("/api/v1/commerce/print-jobs"),
+      ]);
+      if (cat.ok && ord.ok && prn.ok) {
+        setCatalog(await cat.json());
+        setOrders(await ord.json());
+        setPrintJobs(await prn.json());
+        return;
+      }
+    } catch {
+      // Static GitHub Pages / Capacitor fallback
+    }
+    setCatalog((prev) => (prev.length ? prev : DEMO_CATALOG));
+    setOrders((prev) => (prev.length ? prev : DEMO_ORDERS));
+    setPrintJobs((prev) => (prev.length ? prev : DEMO_PRINT_JOBS));
   };
 
   useEffect(() => {
@@ -158,84 +184,173 @@ export default function App() {
   }, []);
 
   const toggleAssignment = async (id: number) => {
-    await fetch(`/api/v1/erp/assignments/${id}/toggle`, { method: "PATCH" });
-    loadErp();
+    try {
+      const res = await fetch(`/api/v1/erp/assignments/${id}/toggle`, { method: "PATCH" });
+      if (res.ok) {
+        loadErp();
+        return;
+      }
+    } catch {
+      // Local demo toggle
+    }
+    setDashboard((prev) =>
+      prev
+        ? {
+            ...prev,
+            assignments: prev.assignments.map((a) => (a.id === id ? { ...a, completed: !a.completed } : a)),
+          }
+        : prev,
+    );
   };
 
   const runRagQuery = async () => {
-    const res = await fetch("/api/v1/rag/query", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: ragQuery, mode: ragMode, top_k: 3 }),
-    });
-    if (res.ok) setRagResult(await res.json());
+    try {
+      const res = await fetch("/api/v1/rag/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: ragQuery, mode: ragMode, top_k: 3 }),
+      });
+      if (res.ok) {
+        setRagResult(await res.json());
+        return;
+      }
+    } catch {
+      // Standalone demo fallback
+    }
+    setRagResult(runDemoRagQuery(ragQuery, ragMode));
   };
 
   const runQuiz = async () => {
-    const res = await fetch(`/api/v1/rag/quiz?topic=${encodeURIComponent(ragQuery)}&count=2`);
-    if (res.ok) {
-      const data = await res.json();
-      setQuiz(data.questions);
+    try {
+      const res = await fetch(`/api/v1/rag/quiz?topic=${encodeURIComponent(ragQuery)}&count=2`);
+      if (res.ok) {
+        const data = await res.json();
+        setQuiz(data.questions);
+        return;
+      }
+    } catch {
+      // Standalone demo fallback
     }
+    setQuiz([
+      {
+        question: "Why does Reciprocal Rank Fusion (RRF) use k=60 in Hybrid RAG?",
+        options: [
+          "To smooth rank differences between BM25 and dense cosine scores",
+          "To compress embeddings to 60 dimensions",
+          "To limit SQLite rows to 60",
+        ],
+        correct_index: 0,
+        source: "Hybrid_RAG_Notes.pdf",
+        page: 14,
+      },
+    ]);
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch("/api/v1/rag/ingest", { method: "POST", body: form });
-    if (res.ok) {
-      const d = await res.json();
-      setUploadStatus(`Indexed ${d.chunks_added} chunks from ${d.filename}`);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/v1/rag/ingest", { method: "POST", body: form });
+      if (res.ok) {
+        const d = await res.json();
+        setUploadStatus(`Indexed ${d.chunks_added} chunks from ${d.filename}`);
+        return;
+      }
+    } catch {
+      // Standalone demo fallback
     }
+    setUploadStatus(`Indexed 6 chunks locally from ${file.name} (Demo Mode)`);
   };
 
   const placeQuickOrder = async (item: CatalogItem) => {
-    await fetch("/api/v1/commerce/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    try {
+      const res = await fetch("/api/v1/commerce/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_name: dashboard?.student_name ?? "Satyam Kumar",
+          delivery_point: "Hostel Block B · Room 312",
+          items: [{ item_id: item.item_id, name: item.name, qty: 1, price_inr: item.price_inr }],
+        }),
+      });
+      if (res.ok) {
+        loadCommerce();
+        return;
+      }
+    } catch {
+      // Standalone demo fallback
+    }
+    setOrders((prev) => [
+      {
+        id: Math.floor(100 + Math.random() * 900),
         student_name: dashboard?.student_name ?? "Satyam Kumar",
         delivery_point: "Hostel Block B · Room 312",
-        items: [{ item_id: item.item_id, name: item.name, qty: 1, price_inr: item.price_inr }],
-      }),
-    });
-    loadCommerce();
+        total_inr: item.price_inr,
+        status: "QUEUED",
+      },
+      ...prev,
+    ]);
   };
 
   const submitPrintJob = async () => {
-    await fetch("/api/v1/commerce/print-jobs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        student_name: dashboard?.student_name ?? "Satyam Kumar",
+    try {
+      const res = await fetch("/api/v1/commerce/print-jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_name: dashboard?.student_name ?? "Satyam Kumar",
+          filename: "Exam_Revision_Notes.pdf",
+          pages: 12,
+          copies: 1,
+          color_mode: "bw",
+        }),
+      });
+      if (res.ok) {
+        loadCommerce();
+        return;
+      }
+    } catch {
+      // Standalone demo fallback
+    }
+    setPrintJobs((prev) => [
+      {
+        id: Math.floor(200 + Math.random() * 800),
         filename: "Exam_Revision_Notes.pdf",
         pages: 12,
         copies: 1,
         color_mode: "bw",
-      }),
-    });
-    loadCommerce();
+        cost_inr: 24,
+        status: "PRINTING",
+      },
+      ...prev,
+    ]);
   };
 
   const checkEligibility = async () => {
-    const res = await fetch("/api/v1/schemes/eligibility", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        state: stateName,
-        category,
-        family_income_inr: income,
-        degree: "B.Tech",
-        cgpa,
-        gender,
-      }),
-    });
-    if (res.ok) {
-      const d = await res.json();
-      setSchemes(d.matched_schemes);
+    try {
+      const res = await fetch("/api/v1/schemes/eligibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          state: stateName,
+          category,
+          family_income_inr: income,
+          degree: "B.Tech",
+          cgpa,
+          gender,
+        }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setSchemes(d.matched_schemes);
+        return;
+      }
+    } catch {
+      // Standalone demo fallback
     }
+    setSchemes(runDemoSchemes(stateName, category, income, cgpa));
   };
 
   return (
