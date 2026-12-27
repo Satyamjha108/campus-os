@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import AsyncSessionLocal, init_db
+from app.production_middleware import install_production_middleware
 from app.routers import commerce, erp, rag, schemes
 from app.services.hybrid_rag import rag_engine
 from app.services.seed import seed_demo_data
@@ -34,6 +35,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+install_production_middleware(app, service_name="campus-os")
 
 app.include_router(erp.router)
 app.include_router(rag.router)
