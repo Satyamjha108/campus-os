@@ -1,11 +1,33 @@
-# CampusOS — Unified AI Campus Super-App
+<div align="center">
 
-[![🚀 Launch Live Web App](https://img.shields.io/badge/🚀_Launch_Live_Web_App-GitHub_Pages-06B6D4?style=for-the-badge)](https://satyamkumar.me/campus-os/)
-[![📱 Download Android APK](https://img.shields.io/badge/📱_Download_Android_APK-GitHub_Actions-10B981?style=for-the-badge)](https://github.com/Satyamjha108/campus-os/actions/workflows/deploy-pages-and-apk.yml)
+# CampusOS
 
-> **📱 Download Android APK:** Built automatically on every push via Capacitor Android (`frontend/android/`) in [GitHub Actions Artifacts](https://github.com/Satyamjha108/campus-os/actions/workflows/deploy-pages-and-apk.yml) (`campus-os-android-debug-apk`).
+**Unified local-first AI campus platform: Academic ERP, Hybrid RRF Syllabus RAG, commerce queue, and scholarship matching.**
 
-**CampusOS** consolidates Academic ERP (`sandip-university-erp`), Peer Campus Commerce & Print-on-Demand (`zwinkit`), and Indian Scholarship Eligibility (`bharat-civic-scheme-rag`) with a **Hybrid RRF Syllabus RAG** engine into a single full-stack platform designed to run smoothly within a 16GB Apple Silicon RAM budget using quantized Ollama models (`llama3.2:3b-instruct-q4_K_M`).
+Consolidates `sandip-university-erp`, `zwinkit`, and `bharat-civic-scheme-rag` behind one async FastAPI backend and React 19 PWA tuned for a 16 GB Apple Silicon RAM budget.
+
+<p>
+  <a href="https://satyamkumar.me/campus-os/"><img src="https://img.shields.io/badge/Website-satyamkumar.me%2Fcampus--os-c29547?style=for-the-badge&labelColor=11110e" alt="Website" /></a>
+  <a href="https://github.com/Satyamjha108/campus-os/releases/latest"><img src="https://img.shields.io/github/v/release/Satyamjha108/campus-os?style=for-the-badge&color=7f8f7d&labelColor=11110e&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/Satyamjha108/campus-os/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Satyamjha108/campus-os/ci.yml?style=for-the-badge&color=7f8f7d&labelColor=11110e&label=CI" alt="CI Status" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-eae6dc?style=for-the-badge&labelColor=11110e" alt="MIT License" /></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Backend-FastAPI%20Async-181713?style=flat-square" alt="FastAPI Async" />
+  <img src="https://img.shields.io/badge/RAG-BM25%20%2B%20Dense%20RRF-181713?style=flat-square" alt="Hybrid RRF RAG" />
+  <img src="https://img.shields.io/badge/Frontend-React%2019%20PWA-181713?style=flat-square" alt="React 19 PWA" />
+  <img src="https://img.shields.io/badge/Android-Capacitor%20APK-181713?style=flat-square" alt="Capacitor Android APK" />
+</p>
+
+</div>
+
+---
+
+## Downloads & Live Demo
+
+- **Web App:** [satyamkumar.me/campus-os](https://satyamkumar.me/campus-os/)
+- **Android APK:** Download the latest pinned build from [GitHub Releases](https://github.com/Satyamjha108/campus-os/releases/latest) (release tags attach the built debug APK permanently instead of expiring Actions artifacts).
 
 ## Architecture
 
@@ -42,8 +64,8 @@ pip install -e ".[dev]"
 ruff check app tests && pytest -v
 uvicorn app.main:app --reload
 
-# Frontend
-cd ../frontend
+# Frontend (separate terminal)
+cd frontend
 npm install && npm run build && npm run dev
 ```
 
@@ -53,3 +75,7 @@ npm install && npm run build && npm run dev
 - `POST /api/v1/rag/ingest`, `POST /api/v1/rag/query`, `GET /api/v1/rag/quiz`
 - `GET /api/v1/commerce/catalog`, `GET/POST /api/v1/commerce/orders`, `GET/POST /api/v1/commerce/print-jobs`
 - `POST /api/v1/schemes/eligibility`
+
+## Testing & Governance
+- Backend tests live in `backend/tests/` covering API routes, hybrid RAG retrieval, and production readiness.
+- See [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md), [CHANGELOG.md](./CHANGELOG.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), and [LICENSE](./LICENSE).
