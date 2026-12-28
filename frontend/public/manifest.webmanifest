@@ -1,9 +1,9 @@
 {
-  "name": "CampusOS — Unified AI Campus Super-App",
+  "name": "CampusOS: Unified AI Campus Super-App",
   "short_name": "CampusOS",
-  "start_url": "/",
+  "start_url": ".",
   "display": "standalone",
-  "background_color": "#070b19",
-  "theme_color": "#06b6d4",
+  "background_color": "#11110e",
+  "theme_color": "#c86d3b",
   "description": "Academic ERP, Hybrid RAG Syllabus Copilot, Zwinkit Commerce & Print Queue, and Civic Scholarship Matcher."
 }

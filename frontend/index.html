@@ -3,11 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#06b6d4" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <title>CampusOS — Unified AI Campus Super-App</title>
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#11110e" />
+    <meta
+      name="description"
+      content="CampusOS: academic attendance and SGPA ledger, hybrid RAG syllabus studio, Zwinkit canteen and print queue, hostel gate-pass, and scholarship matcher."
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <title>CampusOS | Unified AI Campus Super-App</title>
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem("satyam-theme-v1");
+          if (saved === "light" || saved === "dark") {
+            document.documentElement.dataset.theme = saved;
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
